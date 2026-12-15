@@ -1,0 +1,11 @@
+# Noisiumed 3.1.0
+
+These standalone builds use the 1.21.6 stable optimizations, Mojang server names and Fabric Intermediary. The root Gradle modules remain the 1.21.6 baseline. The new build is in this directory.
+
+Use a clean Linux build directory, Python 3.10+, curl and JDKs 21 and 25. Set JAVA_21_HOME and JAVA_25_HOME. From ports/ run bash prepare.sh to fetch the official server bundles, mappings and NeoForge installers. For each target create a separate fabric-control directory inside its version directory, copy its fabric.jar and server.jar there and start the unmodified Fabric dedicated server once with the relevant Java version under the Minecraft EULA. Stop it cleanly. This provides Fabric libraries and the remapped 1.21.x server jar. Never use a production world. Run python3 build.py 1.21.11 fabric or substitute a supported version and loader. Output is inside the version directory.
+
+Fabric Loader 0.20.1 and NeoForge builds pinned in neo.sh cover 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2, 26.3 and 26.4. Java 21 applies to 1.21.x and Java 25 to 26.x. NeoForge for 26.4 is beta.
+
+Port.java.in contains the shared mixins. The build selects the correct fluid counters, section locking and biome APIs for each game version. From 26.3 onward the old cell size getters and MaterialRuleList no longer exist. The 26.4 terrain builder already locks the section array and supports biome resolver overrides. The port preserves those changes.
+
+Dedicated-server checks compared four full Overworld chunks at chunk coordinates 512–513 on both axes, seed 642018, against the same loader without the mod. Saved block states, biomes, heightmaps and structures matched before and after restart. This is a limited correctness check. No speedup, client or third-party compatibility result is implied.

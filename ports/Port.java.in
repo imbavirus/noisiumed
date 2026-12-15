@@ -1,0 +1,114 @@
+package za.co.infernos.noisiumed.mixin;
+
+import org.spongepowered.asm.mixin.*;
+import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.callback.*;
+import org.spongepowered.asm.mixin.gen.Invoker;
+import net.minecraft.world.level.chunk.*;
+import net.minecraft.world.level.biome.*;
+import net.minecraft.world.level.levelgen.*;
+import net.minecraft.world.level.levelgen.blending.Blender;
+import net.minecraft.world.level.levelgen.material.MaterialRuleList;
+import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.core.Holder;
+
+@Mixin(NoiseSettings.class)
+abstract class Shape {
+    @Unique private int noisium$width;
+    @Unique private int noisium$height;
+
+    @Inject(method="<init>", at=@At("RETURN"))
+    private void noisium$cache(int min, int height, int horizontal, int vertical, CallbackInfo ci) {
+        noisium$width = horizontal << 2;
+        noisium$height = vertical << 2;
+    }
+
+    @Overwrite public int getCellWidth() { return noisium$width; }
+    @Overwrite public int getCellHeight() { return noisium$height; }
+}
+
+@Mixin(MaterialRuleList.class)
+abstract class Chain {
+    @Shadow @Final private NoiseChunk.BlockStateFiller[] materialRuleList;
+
+    @Overwrite public BlockState calculate(DensityFunction.FunctionContext point) {
+        for (var rule : materialRuleList) {
+            BlockState state = rule.calculate(point);
+            if (state != null) return state;
+        }
+        return null;
+    }
+}
+
+@Mixin(PalettedContainer.class)
+interface PaletteWriter {
+    // The generating thread owns the section lock. Use vanilla's resize-aware indexed setter.
+    @Invoker("set") void noisium$setIndex(int index, Object value);
+}
+
+@Mixin(LevelChunkSection.class)
+abstract class Section implements FastSection {
+    @Shadow private PalettedContainerRO<Holder<Biome>> biomes;
+    @Shadow @Final private PalettedContainer<BlockState> states;
+    @Shadow private short nonEmptyBlockCount;
+    @Shadow private short tickingBlockCount;
+    @Shadow private short tickingFluidCount;
+    /*FLUID_FIELD*/
+
+    @Overwrite public void fillBiomesFromNoise(BiomeResolver source, Climate.Sampler sampler, int x, int y, int z) {
+        var palette = biomes.recreate();
+        for (int dy = 0; dy < 4; dy++)
+            for (int dz = 0; dz < 4; dz++)
+                for (int dx = 0; dx < 4; dx++)
+                    palette.getAndSetUnchecked(dx,dy,dz,source.getNoiseBiome(x+dx,y+dy,z+dz,sampler));
+        biomes = palette;
+    }
+
+    @Override public void noisium$write(int x,int y,int z, BlockState state) {
+        ((PaletteWriter)(Object)states).noisium$setIndex((y << 8) | (z << 4) | x, state);
+        if (!FastSection.RECOUNT && !state.isAir()) {
+            nonEmptyBlockCount++;
+            if (state.isRandomlyTicking()) tickingBlockCount++;
+            var fluid = state.getFluidState();
+            if (!fluid.isEmpty()) {
+                /*FLUID_COUNT*/
+                tickingFluidCount++;
+            }
+        }
+    }
+}
+
+@Mixin(NoiseBasedChunkGenerator.class)
+abstract class Generator {
+    @Shadow protected abstract ChunkAccess doFill(Blender blender, StructureManager structures, RandomState random,
+                                                 ChunkAccess chunk, int first, int count);
+
+    @Redirect(method="doFill", at=@At(value="INVOKE",target="Lnet/minecraft/world/level/chunk/LevelChunkSection;setBlockState(IIILnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;"))
+    private BlockState noisium$place(LevelChunkSection section, int x, int y, int z, BlockState state, boolean lock) {
+        ((FastSection)(Object)section).noisium$write(x,y,z,state);
+        return state;
+    }
+
+    @Overwrite private ChunkAccess lambda$fillFromNoise$0(ChunkAccess chunk, int count, NoiseSettings shape, int min,
+            Blender blender, StructureManager structures, RandomState random, int first) {
+        int top = chunk.getSectionIndex(count * shape.getCellHeight() - 1 + min);
+        int bottom = chunk.getSectionIndex(min);
+        var sections = chunk.getSections();
+        int next = top;
+        try {
+            while (next >= bottom) {
+                sections[next].acquire();
+                next--;
+            }
+            try {
+                return doFill(blender,structures,random,chunk,first,count);
+            } finally {
+                if (FastSection.RECOUNT)
+                    for (int i=top; i>=bottom; i--) sections[i].recalcBlockCounts();
+            }
+        } finally {
+            for (int i=top; i>next; i--) sections[i].release();
+        }
+    }
+}
