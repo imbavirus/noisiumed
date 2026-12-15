@@ -1,0 +1,24 @@
+package za.co.infernos.noisiumed;
+
+import java.util.List;
+import java.util.Set;
+import org.objectweb.asm.tree.ClassNode;
+import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
+import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
+
+// Same exclusion as 3.0.7. OpenCL replaces the method targeted by Generator.
+public final class Guard implements IMixinConfigPlugin {
+    private static boolean present(String id) { return LOOKUP; }
+
+    @Override public boolean shouldApplyMixin(String target, String mixin) {
+        return !mixin.equals("za.co.infernos.noisiumed.mixin.Generator")
+            || !(present("c2me_opts_accel_opencl") || present("c2me-opts-accel-opencl"));
+    }
+
+    @Override public void onLoad(String pkg) {}
+    @Override public String getRefMapperConfig() { return null; }
+    @Override public List<String> getMixins() { return null; }
+    @Override public void acceptTargets(Set<String> mine, Set<String> others) {}
+    @Override public void preApply(String name, ClassNode cls, String mixin, IMixinInfo info) {}
+    @Override public void postApply(String name, ClassNode cls, String mixin, IMixinInfo info) {}
+}

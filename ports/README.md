@@ -1,4 +1,13 @@
-# Noisiumed 3.1.0
+# Noisiumed 3.1.1
+
+Noisiumed 3.1.1 includes the generator exclusion from 3.0.7 for the standalone C2ME OpenCL add-on. When the add-on is installed, Noisiumed leaves generator placement and section locking to C2ME. The other optimizations remain active.
+
+This update covers Fabric 1.21.11 and both Fabric and NeoForge for 26.1.2 and 26.2. For all other new targets use [3.1.0](https://github.com/imbavirus/noisiumed/releases/tag/v3.1.0).
+
+All five builds passed new generation, save, restart and four-chunk parity checks on dedicated servers without the add-on. OpenCL execution and modpack compatibility were not tested on these versions.
+
+## Base port from 3.1.0
+
 
 These standalone builds use the 1.21.6 stable optimizations, Mojang server names and Fabric Intermediary. The root Gradle modules remain the 1.21.6 baseline. The new build is in this directory.
 
@@ -9,3 +18,4 @@ Fabric Loader 0.20.1 and NeoForge builds pinned in neo.sh cover 1.21.8, 1.21.10,
 Port.java.in contains the shared mixins. The build selects the correct fluid counters, section locking and biome APIs for each game version. From 26.3 onward the old cell size getters and MaterialRuleList no longer exist. The 26.4 terrain builder already locks the section array and supports biome resolver overrides. The port preserves those changes.
 
 Dedicated-server checks compared four full Overworld chunks at chunk coordinates 512–513 on both axes, seed 642018, against the same loader without the mod. Saved block states, biomes, heightmaps and structures matched before and after restart. This is a limited correctness check. No speedup, client or third-party compatibility result is implied.
+

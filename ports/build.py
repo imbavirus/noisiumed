@@ -7,6 +7,8 @@ if v not in "1.21.8 1.21.10 1.21.11 26.1.2 26.2 26.3 26.4".split() or l not in (
     "neoforge",
 ):
     raise ValueError("Unsupported target")
+if v not in ("26.1.2", "26.2") and (v, l) != ("1.21.11", "fabric"):
+    raise ValueError("Use v3.1.0 for targets without the OpenCL add-on")
 base = P(v)
 old = v.startswith("1.")
 fab = l == "fabric"
@@ -219,7 +221,7 @@ public class Entry implements net.fabricmc.api.ModInitializer {
                 schemaVersion=1,
                 id="noisiumed",
                 name="Noisiumed",
-                version="3.1.0+mc" + v,
+                version="3.1.1+mc" + v,
                 license="LGPL-3.0-only",
                 authors=["Infernos"],
                 icon="icon.png",
@@ -244,7 +246,7 @@ loaderVersion="[1,)"
 license="LGPL-3.0-only"
 [[mods]]
 modId="noisiumed"
-version="3.1.0"
+version="3.1.1"
 displayName="Noisiumed"
 authors="Infernos"
 logoFile="icon.png"
@@ -288,6 +290,20 @@ side="BOTH"
         }
     )
 )
+lookup = (
+    "net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded(id)"
+    if fab
+    else "net.neoforged.fml.loading.LoadingModList.get().getModFileById(id) != null"
+)
+(src / "Guard.java").write_text(
+    P("Guard.java.in").read_text().replace("LOOKUP", lookup)
+)
+config = out / "noisiumed.mixins.json"
+config.write_text(
+    json.dumps(
+        dict(json.loads(config.read_text()), plugin="za.co.infernos.noisiumed.Guard")
+    )
+)
 libs = list((base / "fabric-control/libraries").rglob("*.jar"))
 if not fab:
     libs = (
@@ -308,6 +324,6 @@ sp.run(
 shutil.copy("../LICENSE", out)
 shutil.copy("../fabric/src/main/resources/assets/noisium/icon.png", out)
 sp.run(
-    [java / "jar", "cf", base / f"noisiumed-{l}-3.1.0+mc{v}.jar", "-C", out, "."],
+    [java / "jar", "cf", base / f"noisiumed-{l}-3.1.1+mc{v}.jar", "-C", out, "."],
     check=True,
 )
